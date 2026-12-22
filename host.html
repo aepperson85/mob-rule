@@ -98,7 +98,6 @@
         <div class="seg" id="viewSeg">
             <button class="btn" data-v="join">Join code</button>
             <button class="btn" data-v="round">The round</button>
-            <button class="btn" data-v="leaderboard">Leaderboard</button>
         </div>
         <label for="bgSelect" style="margin-top:14px">Display background (same list as Fandom Feud)</label>
         <select id="bgSelect"></select>
@@ -229,7 +228,7 @@
             $('cancelBtn').hidden = !(ph === 'open' || ph === 'locked');
             if (ph === 'open') {
                 btn.textContent = 'Lock voting'; btn.disabled = false;
-                note.textContent = round.closesAt ? 'Voting closes by itself when the timer ends. You can lock it early.' : 'Lock voting when enough votes are in.';
+                note.textContent = round.closesAt ? 'When the timer ends the results show by themselves. Tap Lock voting to stop early, then Reveal.' : 'No timer. Lock voting when enough votes are in, then reveal.';
             } else if (ph === 'locked') {
                 btn.textContent = 'Reveal and score'; btn.disabled = false;
                 note.textContent = 'Reveal shows the results on the big screen and gives out the points.';
@@ -275,18 +274,23 @@
         }
 
         function lockVoting() {
-            if (!round || round.phase !== 'open') return;
-            db.ref('vote/round/phase').set('locked');
+            if (!round || round.phase !== 'open') return Promise.resolve();
+            return db.ref('vote/round/phase').set('locked');
         }
-        // lock by itself when the timer ends
+        // Timed round: when the timer ends, lock voting and show the results by itself.
+        // A short pause lets votes that were sent right at the buzzer arrive.
+        var autoBusy = false;
         setInterval(function () {
-            if (round && round.phase === 'open' && round.closesAt && now() >= round.closesAt) lockVoting();
-        }, 500);
+            if (autoBusy || busy) return;
+            if (!(round && round.phase === 'open' && round.closesAt && now() >= round.closesAt + 700)) return;
+            autoBusy = true;
+            lockVoting().then(function () { return reveal(); }).catch(function () {}).then(function () { autoBusy = false; });
+        }, 400);
 
         function reveal() {
             busy = true;
             var rid = round && round.id;
-            db.ref('vote/round').once('value').then(function (rs) {
+            return db.ref('vote/round').once('value').then(function (rs) {
                 var r = rs.val();
                 if (!r || r.phase !== 'locked' || r.id !== rid) return;
                 var options = asArray(r.options);
