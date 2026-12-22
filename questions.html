@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mob Rule - Question Bank</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body { background: #0a1628; color: #fff; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; padding: 12px 12px 90px; max-width: 640px; margin: 0 auto; }
+        h1 { font-size: 24px; margin: 6px 0 2px; }
+        h2 { font-size: 17px; margin-bottom: 10px; color: #ffd166; }
+        .links { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; font-size: 15px; }
+        .links a { color: #8ec5ff; }
+        .card { background: #11264a; border: 1px solid #22385f; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+        textarea, input[type=text] { width: 100%; font-size: 16px; padding: 12px; border-radius: 10px; border: 1px solid #35507e; background: #0a1628; color: #fff; font-family: inherit; }
+        textarea { min-height: 150px; resize: vertical; }
+        button { font-family: inherit; cursor: pointer; touch-action: manipulation; }
+        .btn { font-size: 16px; font-weight: 700; padding: 12px 14px; border-radius: 10px; border: 0; background: #2d4f86; color: #fff; }
+        .btn.good { background: #1e8449; } .btn.ghost { background: transparent; border: 1px solid #35507e; } .btn.small { font-size: 14px; padding: 8px 10px; }
+        .btn:disabled { opacity: 0.4; }
+        .row { display: flex; gap: 8px; margin-top: 10px; } .row > * { flex: 1; }
+        .note { font-size: 13px; color: #9fb4d8; margin-top: 8px; line-height: 1.4; }
+        .q { display: flex; gap: 6px; margin-top: 6px; align-items: center; }
+        .q .n { flex: 0 0 34px; text-align: right; color: #7f95bb; font-size: 13px; }
+        .q input { flex: 1; min-width: 0; padding: 10px; }
+        .q button { flex: 0 0 44px; }
+        .msg { border-radius: 10px; padding: 10px; font-size: 14px; margin-top: 10px; }
+        .msg.ok { background: #14391f; color: #9ff0b9; } .msg.err { background: #4a1620; color: #ffc9d0; }
+        .sticky { position: fixed; left: 0; right: 0; bottom: 0; background: #0a1628; border-top: 1px solid #22385f; padding: 10px 12px; }
+        .sticky .in { max-width: 640px; margin: 0 auto; display: flex; gap: 8px; align-items: center; }
+        .sticky .in span { flex: 1; font-size: 14px; color: #ffd166; font-weight: 700; }
+        .sticky .btn { flex: 0 0 auto; padding: 14px 22px; }
+    </style>
+</head>
+<body>
+    <h1>Mob Rule: Question Bank</h1>
+    <div class="links">
+        <a href="host.html" target="_blank" rel="noopener">Host panel</a>
+        <a href="index.html" target="_blank" rel="noopener">Home</a>
+    </div>
+
+    <div class="card">
+        <h2>Add questions</h2>
+        <textarea id="bulk" placeholder="Type or paste questions here, one per line.&#10;Who would win in a fight?&#10;Best movie villain?"></textarea>
+        <div class="row">
+            <button class="btn" id="addBtn">Add to the list</button>
+            <button class="btn ghost" id="starterBtn">Add starter questions</button>
+        </div>
+        <div id="addMsg"></div>
+        <p class="note">One question per line. Repeats are skipped. Nothing is saved until you press Save at the bottom.</p>
+    </div>
+
+    <div class="card">
+        <h2>Your questions (<span id="count">0</span>)</h2>
+        <input type="text" id="filter" placeholder="Search your questions">
+        <div id="list"></div>
+        <div class="row">
+            <button class="btn ghost" id="sortBtn">Sort A to Z</button>
+        </div>
+    </div>
+
+    <div class="sticky" id="saveBar" hidden>
+        <div class="in"><span id="dirtyNote">Unsaved changes</span><button class="btn good" id="saveBtn">Save</button></div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+    <script src="players.js"></script>
+    <script>
+        var db = FFPlayers.db;
+        var STARTER = [
+            'Who would win in a fight?', 'Best movie villain?', 'Best sidekick of all time?',
+            'Which fictional food would you most want to eat?', 'Worst superpower to have?',
+            'Best video game console ever?', 'Which fictional school would you attend?',
+            'Best theme song of all time?', 'Who is the most overpowered character ever?',
+            'First thing you would do in a zombie apocalypse?'
+        ];
+        var items = [];          // working copy (array of strings)
+        var dirty = false, loaded = false;
+
+        function $(id) { return document.getElementById(id); }
+        function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+        function norm(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9 ]+/g, '').replace(/\s+/g, ' ').trim(); }
+        function clean(t) { return String(t || '').replace(/\s+/g, ' ').trim().slice(0, 140); }
+        function asArray(v) { if (!v) return []; return Array.isArray(v) ? v.filter(function (x) { return x != null; }) : Object.keys(v).map(function (k) { return v[k]; }); }
+
+        db.ref('vote/prompts').on('value', function (s) {
+            if (dirty) return;                       // never overwrite what you are typing
+            items = asArray(s.val()).map(function (p) { return clean(p.prompt); }).filter(Boolean);
+            loaded = true; render();
+        });
+
+        function markDirty() { dirty = true; $('saveBar').hidden = false; }
+
+        function render() {
+            var f = norm($('filter').value), html = '', shown = 0;
+            items.forEach(function (t, i) {
+                if (f && norm(t).indexOf(f) === -1) return;
+                shown++;
+                html += '<div class="q"><span class="n">' + (i + 1) + '</span><input type="text" data-i="' + i + '" maxlength="140" value="' + esc(t) + '">' +
+                    '<button class="btn ghost small" data-rm="' + i + '">&times;</button></div>';
+            });
+            if (!shown) html = '<p class="note">' + (items.length ? 'No questions match your search.' : (loaded ? 'No questions yet. Add some above.' : 'Loading...')) + '</p>';
+            $('list').innerHTML = html;
+            $('count').textContent = items.length;
+        }
+
+        $('list').addEventListener('input', function (e) {
+            var i = e.target.getAttribute('data-i'); if (i === null) return;
+            items[parseInt(i, 10)] = e.target.value; markDirty();
+        });
+        $('list').addEventListener('click', function (e) {
+            var b = e.target.closest('button[data-rm]'); if (!b) return;
+            var i = parseInt(b.getAttribute('data-rm'), 10);
+            items.splice(i, 1); markDirty(); render();
+        });
+        $('filter').addEventListener('input', render);
+
+        function addLines(lines) {
+            var have = {}; items.forEach(function (t) { have[norm(t)] = 1; });
+            var added = 0, skipped = 0;
+            lines.forEach(function (l) {
+                var t = clean(l); if (!t) return;
+                var k = norm(t);
+                if (have[k]) { skipped++; return; }
+                have[k] = 1; items.push(t); added++;
+            });
+            if (added) markDirty();
+            $('filter').value = ''; render();
+            $('addMsg').innerHTML = '<div class="msg ok">Added ' + added + (skipped ? ', skipped ' + skipped + ' repeat' + (skipped === 1 ? '' : 's') : '') + '. Press Save when you are done.</div>';
+            return added;
+        }
+        $('addBtn').onclick = function () {
+            var lines = $('bulk').value.split(/\r?\n/);
+            if (!lines.some(function (l) { return clean(l); })) { $('addMsg').innerHTML = '<div class="msg err">Type a question first.</div>'; return; }
+            addLines(lines); $('bulk').value = '';
+        };
+        $('starterBtn').onclick = function () { addLines(STARTER); };
+        $('sortBtn').onclick = function () {
+            items.sort(function (a, b) { return a.localeCompare(b); }); markDirty(); render();
+        };
+
+        $('saveBtn').onclick = function () {
+            var out = [], seen = {};
+            items.forEach(function (t) { t = clean(t); var k = norm(t); if (!t || seen[k]) return; seen[k] = 1; out.push({ prompt: t }); });
+            var p = out.length ? db.ref('vote/prompts').set(out) : db.ref('vote/prompts').remove();
+            $('saveBtn').disabled = true;
+            p.then(function () {
+                dirty = false; $('saveBar').hidden = true; $('saveBtn').disabled = false;
+                items = out.map(function (o) { return o.prompt; }); render();
+                $('addMsg').innerHTML = '<div class="msg ok">Saved ' + out.length + ' questions.</div>';
+            }).catch(function () {
+                $('saveBtn').disabled = false;
+                $('addMsg').innerHTML = '<div class="msg err">Could not save. Check the connection and try again.</div>';
+            });
+        };
+        window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+    </script>
+</body>
+</html>
