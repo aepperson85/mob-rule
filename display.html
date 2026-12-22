@@ -36,6 +36,21 @@
             font-size: calc(1em * var(--fit, 1));
         }
 
+        .game-content-panel.wide { max-width: 92em; }
+        .cols { display: flex; gap: 1.6em; align-items: center; }
+        .colmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.9em; }
+        .board { width: 22em; flex-shrink: 0; display: flex; flex-direction: column; gap: 0.45em; }
+        .board-title {
+            font-size: 1.7em; text-align: center; letter-spacing: 0.06em;
+            background: var(--q-bg, rgba(10, 22, 40, 0.6)); color: var(--q-text, #ffffff); border: var(--q-border, 0 solid transparent);
+            border-radius: 0.5em; padding: 0.3em 0.5em; text-shadow: var(--text-shadow, 0.06em 0.06em 0.12em rgba(0, 0, 0, 0.8));
+        }
+        .board .answer-card { padding: 0.25em 0.8em; border-radius: 1.4em; }
+        .board .answer-number { font-size: 1.1em; }
+        .board .lb-name { font-size: 1.3em; }
+        .board .answer-points { font-size: 1.4em; }
+        .board-empty { text-align: center; font-size: 1.2em; padding: 0.8em 0.4em; background: var(--panel-bg, rgba(10, 22, 40, 0.7)); color: var(--panel-text, #fff); border-radius: 1em; }
+
         .question {
             font-size: 2.4em;
             background: var(--q-bg, rgba(10, 22, 40, 0.6));
@@ -148,10 +163,10 @@
         function now() { return Date.now() + serverOffset; }
 
         db.ref('.info/serverTimeOffset').on('value', function (s) { serverOffset = s.val() || 0; });
-        db.ref('vote/view').on('value', function (s) { view = s.val() || 'join'; render(); });
+        db.ref('vote/view').on('value', function (s) { view = s.val() === 'join' || !s.val() ? 'join' : 'round'; render(); });
         db.ref('vote/round').on('value', function (s) { round = s.val(); bindVotes(); render(); });
-        db.ref('players/list').on('value', function (s) { players = s.val() || {}; if (view === 'join' || view === 'leaderboard') render(); else updateStatus(); });
-        db.ref('vote/scores').on('value', function (s) { scores = s.val() || {}; if (view === 'leaderboard') render(); });
+        db.ref('players/list').on('value', function (s) { players = s.val() || {}; if (view === 'join') render(); else { refreshBoard(); updateStatus(); } });
+        db.ref('vote/scores').on('value', function (s) { scores = s.val() || {}; if (view !== 'join') refreshBoard(); });
 
         function bindVotes() {
             var rid = round && round.id || null;
@@ -177,9 +192,11 @@
         function render() {
             var html = '', animate = false;
             if (view === 'join') html = renderJoin();
-            else if (view === 'leaderboard') html = renderLeaderboard();
-            else { var r = renderRound(); html = r.html; animate = r.animate; }
-            var key = view + '|' + html.length + '|' + (round ? round.id + round.phase : '');
+            else {
+                var r = renderRound(); animate = r.animate;
+                html = '<div class="cols"><div class="colmain">' + r.html + '</div><div class="board">' + boardHtml() + '</div></div>';
+            }
+            panel.classList.toggle('wide', view !== 'join');
             panel.innerHTML = html;
             if (animate) {
                 // let the bars grow from zero
@@ -207,23 +224,27 @@
                 '</div>';
         }
 
-        function renderLeaderboard() {
+        function boardHtml() {
             var rows = Object.keys(players).map(function (id) { return { name: players[id].name, pts: scores[id] || 0 }; })
                 .filter(function (r) { return r.pts > 0; })
                 .sort(function (a, b) { return b.pts - a.pts || String(a.name).localeCompare(String(b.name)); });
-            var html = '<div class="question">LEADERBOARD</div>';
-            if (!rows.length) return html + '<div class="empty">No points yet</div>';
+            var html = '<div class="board-title">LEADERBOARD</div>';
+            if (!rows.length) return html + '<div class="board-empty">Points show up after the first round</div>';
             var rank = 0, prev = null;
-            html += '<div class="list">';
-            rows.slice(0, 10).forEach(function (r, i) {
+            rows.slice(0, 8).forEach(function (r, i) {
                 if (r.pts !== prev) { rank = i + 1; prev = r.pts; }
-                var top = rank === 1;
-                html += '<div class="answer-card' + (top ? ' revealed' : '') + '"><div class="card-row">' +
+                html += '<div class="answer-card' + (rank === 1 ? ' revealed' : '') + '"><div class="card-row">' +
                     '<div class="answer-number">' + rank + '</div><div class="lb-name">' + esc(r.name) + '</div>' +
                     '<div class="answer-points">' + r.pts + '</div></div></div>';
             });
-            html += '</div>';
             return html;
+        }
+        // update just the leaderboard so the round animations are not restarted
+        function refreshBoard() {
+            var el = panel.querySelector('.board');
+            if (!el) return;
+            el.innerHTML = boardHtml();
+            fitContent();
         }
 
         function renderRound() {
