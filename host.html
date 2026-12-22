@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mob Rule - Host</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body { background: #0a1628; color: #fff; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; padding: 12px 12px 60px; max-width: 640px; margin: 0 auto; }
+        h1 { font-size: 24px; margin: 6px 0 2px; }
+        h2 { font-size: 17px; margin-bottom: 10px; color: #ffd166; letter-spacing: 0.02em; }
+        .links { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; font-size: 15px; }
+        .links a { color: #8ec5ff; }
+        .card { background: #11264a; border: 1px solid #22385f; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+        .status { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 15px; color: #cfe0ff; }
+        .status b { color: #fff; }
+        label { display: block; font-size: 13px; color: #9fb4d8; margin: 10px 0 4px; }
+        select, input[type=text], input[type=number] {
+            width: 100%; font-size: 16px; padding: 12px; border-radius: 10px; border: 1px solid #35507e; background: #0a1628; color: #fff;
+        }
+        button { font-family: inherit; cursor: pointer; touch-action: manipulation; }
+        .btn { font-size: 16px; font-weight: 700; padding: 12px 14px; border-radius: 10px; border: 0; background: #2d4f86; color: #fff; }
+        .btn:disabled { opacity: 0.4; cursor: default; }
+        .btn.primary { width: 100%; font-size: 20px; padding: 18px; background: #ffd166; color: #1b1300; margin-top: 12px; }
+        .btn.good { background: #1e8449; }
+        .btn.warn { background: #a93226; }
+        .btn.ghost { background: transparent; border: 1px solid #35507e; }
+        .btn.small { font-size: 14px; padding: 8px 10px; }
+        .row { display: flex; gap: 8px; flex-wrap: wrap; }
+        .row > * { flex: 1 1 0; }
+        .seg { display: flex; gap: 6px; }
+        .seg .btn { flex: 1; background: #1a3358; }
+        .seg .btn.on { background: #ffd166; color: #1b1300; }
+        .note { font-size: 13px; color: #9fb4d8; margin-top: 8px; line-height: 1.4; }
+        .phase { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 800; background: #2d4f86; }
+        .phase.collect, .phase.choose { background: #1f6fa8; }
+        .phase.open { background: #1e8449; } .phase.locked { background: #b9770e; } .phase.revealed { background: #5b3a8c; }
+        .cur { margin: 8px 0 0; font-size: 17px; font-weight: 700; line-height: 1.3; }
+        .prow { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #1c3258; font-size: 16px; }
+        .prow:last-child { border-bottom: 0; }
+        .prow .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .prow .pt { font-weight: 800; color: #ffd166; min-width: 36px; text-align: right; }
+        details { background: #0d2040; border: 1px solid #22385f; border-radius: 10px; margin-bottom: 8px; }
+        details > summary { padding: 12px; font-size: 15px; font-weight: 700; cursor: pointer; list-style: none; }
+        details > summary::-webkit-details-marker { display: none; }
+        details .in { padding: 0 12px 12px; }
+        .optrow { display: flex; gap: 6px; margin-top: 6px; }
+        .optrow input { flex: 1; }
+        .optrow button { flex: 0 0 44px; }
+        .sug { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #1c3258; }
+        .sug:last-child { border-bottom: 0; }
+        .sug input[type=checkbox] { width: 26px; height: 26px; flex: 0 0 26px; accent-color: #ffd166; }
+        .sug input[type=text] { flex: 1; min-width: 0; padding: 9px; font-size: 16px; }
+        .sug .ct { flex: 0 0 auto; min-width: 34px; text-align: center; font-weight: 800; font-size: 14px; background: #1a3358; border-radius: 999px; padding: 4px 8px; color: #ffd166; }
+        .check { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 15px; color: #cfe0ff; }
+        .check input { width: 22px; height: 22px; accent-color: #ffd166; }
+        .err { background: #4a1620; color: #ffc9d0; border-radius: 10px; padding: 10px; font-size: 14px; margin-top: 10px; }
+        .ok { color: #7ee2a0; font-size: 14px; margin-top: 8px; }
+        .sticky { position: sticky; bottom: 0; background: #0a1628; padding: 10px 0; border-top: 1px solid #22385f; }
+    </style>
+</head>
+<body>
+    <h1 id="title">MOB RULE: Host</h1>
+    <div class="links">
+        <a href="display.html" target="_blank" rel="noopener">Open the big screen</a>
+        <a href="play.html" target="_blank" rel="noopener">Open the player page</a>
+        <a href="index.html" target="_blank" rel="noopener">Home</a>
+    </div>
+
+    <div class="card">
+        <div class="status">
+            <span>Players: <b id="stPlayers">0</b></span>
+            <span>Votes in: <b id="stVotes">0</b></span>
+            <span>Round: <span class="phase" id="stPhase">none</span></span>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Run a round</h2>
+        <div id="curBox" hidden>
+            <div class="cur" id="curPrompt"></div>
+        </div>
+        <div id="pickBox">
+            <div id="promptWrap">
+                <label for="promptSelect">Prompt</label>
+                <select id="promptSelect"></select>
+            </div>
+            <label for="timerSelect">Voting time</label>
+            <select id="timerSelect">
+                <option value="0">No timer (I will lock it)</option>
+                <option value="15">15 seconds</option>
+                <option value="20" selected>20 seconds</option>
+                <option value="30">30 seconds</option>
+                <option value="45">45 seconds</option>
+                <option value="60">60 seconds</option>
+            </select>
+        </div>
+        <div id="chooseBox" hidden>
+            <label id="chooseHead" style="margin-top:14px"></label>
+            <div id="sugList"></div>
+            <div class="optrow" style="margin-top:10px">
+                <input type="text" id="ownText" maxlength="40" placeholder="Add my own answer">
+                <button class="btn small" id="ownAdd" style="flex:0 0 64px">Add</button>
+            </div>
+            <p class="note" id="chooseNote"></p>
+        </div>
+        <button class="btn primary" id="mainBtn">Start round</button>
+        <div class="row" style="margin-top:8px">
+            <button class="btn ghost small" id="cancelBtn" hidden>Cancel this round (no points)</button>
+        </div>
+        <p class="note" id="mainNote"></p>
+    </div>
+
+    <div class="card">
+        <h2>What the big screen shows</h2>
+        <div class="seg" id="viewSeg">
+            <button class="btn" data-v="join">Join code</button>
+            <button class="btn" data-v="round">The round</button>
+        </div>
+        <label for="bgSelect" style="margin-top:14px">Display background (same list as Fandom Feud)</label>
+        <select id="bgSelect"></select>
+    </div>
+
+    <div class="card">
+        <h2>Prompts</h2>
+        <div id="promptList"></div>
+        <div class="row" style="margin-top:8px">
+            <button class="btn" id="addPrompt">+ New prompt</button>
+            <button class="btn ghost" id="starterBtn">Add starter prompts</button>
+        </div>
+        <div id="promptErr"></div>
+        <div class="sticky" id="saveBar" hidden>
+            <button class="btn good" style="width:100%" id="savePrompts">Save prompts</button>
+        </div>
+        <p class="note">Each prompt either has 2 to 6 answers you type, or is set to "audience suggests the answers". Silly joke answers are welcome. Press Save before you start a round with a new or changed prompt.</p>
+    </div>
+
+    <div class="card">
+        <h2>Players</h2>
+        <details id="playersBox">
+            <summary id="playersSummary">Players (0)</summary>
+            <div class="in" id="playersList"></div>
+        </details>
+        <div class="row">
+            <button class="btn ghost" id="resetPoints">Reset points to 0</button>
+        </div>
+        <button class="btn warn" style="width:100%;margin-top:8px" id="newEvent">New event: kick everyone off</button>
+        <p class="note">"New event" removes every player and resets every score. Every phone goes back to the join screen. Saved results stay.</p>
+    </div>
+
+    <div class="card">
+        <h2>Saved results (for the survey)</h2>
+        <p class="note" style="margin:0 0 10px" id="histNote">Every revealed round is saved here.</p>
+        <div class="row">
+            <button class="btn" id="dlBtn">Download results (CSV)</button>
+            <button class="btn" id="dlSug">Download audience answers (CSV)</button>
+            <button class="btn ghost" id="clrHist">Clear saved results</button>
+        </div>
+    </div>
+
+    <script src="backgrounds.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+    <script src="players.js"></script>
+    <script>
+        var db = FFPlayers.db;
+
+        // Points: most popular answer 3, second most popular 1, a tie for first gives each tied answer 2.
+        function computeAwards(counts) {
+            var awards = counts.map(function () { return 0; });
+            var voted = [];
+            counts.forEach(function (c, i) { if (c > 0) voted.push(i); });
+            if (!voted.length) return awards;
+            var max = Math.max.apply(null, voted.map(function (i) { return counts[i]; }));
+            var top = voted.filter(function (i) { return counts[i] === max; });
+            if (top.length > 1) { top.forEach(function (i) { awards[i] = 2; }); return awards; }
+            awards[top[0]] = 3;
+            var rest = voted.filter(function (i) { return i !== top[0]; });
+            if (rest.length) {
+                var m2 = Math.max.apply(null, rest.map(function (i) { return counts[i]; }));
+                rest.filter(function (i) { return counts[i] === m2; }).forEach(function (i) { awards[i] = 1; });
+            }
+            return awards;
+        }
+
+        var STARTER = [
+            { prompt: 'Who wins in a fight?', options: ['Goku', 'Sailor Moon', 'One Punch Man', 'Gojo'] },
+            { prompt: 'Best console of all time?', options: ['Super Nintendo', 'PlayStation 2', 'Nintendo Switch', 'Nintendo 64'] },
+            { prompt: 'Pick one superpower, forever', options: ['Flying', 'Invisibility', 'Time travel', 'Unlimited pizza'] },
+            { prompt: 'Best starter Pokemon type?', options: ['Fire', 'Water', 'Grass', 'Pikachu (cheating)'] },
+            { prompt: 'Best sidekick ever?', options: ['Samwise Gamgee', 'Robin', 'Donkey', 'Chewbacca'] },
+            { prompt: 'First move in a zombie apocalypse?', options: ['Find a weapon', 'Find snacks', 'Cosplay as a zombie', 'Check social media'] },
+            { prompt: 'Who would win in a fight?', options: [], open: true },
+            { prompt: 'Best movie villain?', options: [], open: true },
+            { prompt: 'Which fictional food would you most want to eat?', options: [], open: true },
+            { prompt: 'Worst superpower to have?', options: [], open: true }
+        ];
+
+        var prompts = [];          // working copy shown in the editor
+        var savedPrompts = [];     // what is saved online
+        var dirty = false;
+        var round = null, view = 'join', players = {}, scores = {}, serverOffset = 0;
+        var voteRef = null, voteCb = null, voteRid = null, voteCount = 0;
+        var sugRef = null, sugCb = null, suggestions = {}, pick = null;
+        var busy = false;
+
+        function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+        function $(id) { return document.getElementById(id); }
+        function now() { return Date.now() + serverOffset; }
+        function asArray(v) { if (!v) return []; return Array.isArray(v) ? v.filter(function (x) { return x != null; }) : Object.keys(v).map(function (k) { return v[k]; }); }
+
+        db.ref('.info/serverTimeOffset').on('value', function (s) { serverOffset = s.val() || 0; });
+        FFPlayers.ensureSession();
+
+        // ===== live data =====
+        db.ref('vote/prompts').on('value', function (s) {
+            savedPrompts = asArray(s.val()).map(function (p) { return { prompt: p.prompt || '', options: asArray(p.options), open: !!p.open }; });
+            if (!dirty) { prompts = JSON.parse(JSON.stringify(savedPrompts)); renderPrompts(); }
+            renderPromptSelect();
+        });
+        db.ref('vote/round').on('value', function (s) { round = s.val(); bindVotes(); renderRound(); });
+        db.ref('vote/view').on('value', function (s) { view = s.val() || 'join'; renderView(); });
+        db.ref('players/list').on('value', function (s) { players = s.val() || {}; renderPlayers(); });
+        db.ref('vote/scores').on('value', function (s) { scores = s.val() || {}; renderPlayers(); });
+        db.ref('vote/history').on('value', function (s) {
+            var n = s.numChildren();
+            $('histNote').textContent = n ? n + ' round' + (n === 1 ? '' : 's') + ' saved so far.' : 'Every revealed round is saved here.';
+        });
+
+        function bindVotes() {
+            var rid = round && round.id || null;
+            if (rid === voteRid) return;
+            if (voteRef) voteRef.off('value', voteCb);
+            voteRef = null; voteRid = rid; voteCount = 0;
+            if (sugRef) sugRef.off('value', sugCb);
+            sugRef = null; suggestions = {}; pick = null;
+            if (!rid) { $('stVotes').textContent = '0'; renderChooser(); return; }
+            sugRef = db.ref('vote/suggest/' + rid);
+            sugCb = sugRef.on('value', function (s) { suggestions = s.val() || {}; renderChooser(); renderRound(); });
+            voteRef = db.ref('vote/votes/' + rid);
+            voteCb = voteRef.on('value', function (s) { voteCount = s.numChildren(); $('stVotes').textContent = voteCount; });
+        }
+
+        // ===== round controls =====
+        function phase() { return round && round.phase ? round.phase : 'none'; }
+
+        function renderRound() {
+            var ph = phase();
+            var badge = $('stPhase');
+            badge.textContent = { none: 'none', idle: 'none', collect: 'collecting answers', choose: 'choosing answers', open: 'voting open', locked: 'locked', revealed: 'revealed' }[ph] || ph;
+            badge.className = 'phase ' + ph;
+            var btn = $('mainBtn'), note = $('mainNote');
+            $('curBox').hidden = !(round && round.prompt && ph !== 'none');
+            if (round && round.prompt) $('curPrompt').textContent = round.prompt;
+            if (ph === 'collect' || ph === 'choose') renderChooser();
+            var live = (ph === 'collect' || ph === 'choose' || ph === 'open' || ph === 'locked');
+            $('pickBox').hidden = (ph === 'open' || ph === 'locked');
+            $('promptWrap').hidden = live;
+            $('chooseBox').hidden = !(ph === 'collect' || ph === 'choose');
+            $('cancelBtn').hidden = !live;
+            if (ph === 'collect') {
+                var n = Object.keys(suggestions).length;
+                btn.textContent = 'Stop collecting (' + n + ' in)'; btn.disabled = false;
+                note.textContent = 'Players are typing answers on their phones. Nothing shows on the big screen except the count.';
+            } else if (ph === 'choose') {
+                var cnt = pickedList().length;
+                btn.textContent = 'Start the poll (' + cnt + ' picked)'; btn.disabled = !(cnt >= 2 && cnt <= 6);
+                note.textContent = 'Pick 2 to 6 answers. Set the voting time above, then start the poll.';
+            } else if (ph === 'open') {
+                btn.textContent = 'Lock voting'; btn.disabled = false;
+                note.textContent = round.closesAt ? 'When the timer ends the results show by themselves. Tap Lock voting to stop early, then Reveal.' : 'No timer. Lock voting when enough votes are in, then reveal.';
+            } else if (ph === 'locked') {
+                btn.textContent = 'Reveal and score'; btn.disabled = false;
+                note.textContent = 'Reveal shows the results on the big screen and gives out the points.';
+            } else {
+                var sp = savedPrompts[parseInt($('promptSelect').value, 10)];
+                btn.textContent = sp && sp.open ? 'Collect audience answers' : 'Start round';
+                btn.disabled = !savedPrompts.length;
+                note.textContent = savedPrompts.length ? '' : 'Add a prompt below first.';
+            }
+        }
+
+        $('promptSelect').onchange = function () { renderRound(); };
+        $('mainBtn').onclick = function () {
+            if (busy) return;
+            var ph = phase();
+            if (ph === 'collect') return stopCollecting();
+            if (ph === 'choose') return startPoll();
+            if (ph === 'open') return lockVoting();
+            if (ph === 'locked') return reveal();
+            return startRound();
+        };
+        $('cancelBtn').onclick = function () {
+            if (!confirm('Cancel this round? No points will be given.')) return;
+            var u = { 'vote/round': null };
+            if (round && round.id) { u['vote/votes/' + round.id] = null; u['vote/suggest/' + round.id] = null; }
+            db.ref().update(u);
+        };
+
+        function startRound() {
+            var idx = parseInt($('promptSelect').value, 10);
+            var p = savedPrompts[idx];
+            if (!p) return;
+            busy = true;
+            FFPlayers.ensureSession().then(function () {
+                var secs = parseInt($('timerSelect').value, 10) || 0;
+                var t = now();
+                var r = p.open
+                    ? { id: 'r' + Date.now().toString(36), prompt: p.prompt, open: true, phase: 'collect' }
+                    : { id: 'r' + Date.now().toString(36), prompt: p.prompt, options: p.options, phase: 'open', startedAt: t, closesAt: secs ? t + secs * 1000 : null };
+                var u = { 'vote/round': r, 'vote/view': 'round' };
+                if (round && round.id) { u['vote/votes/' + round.id] = null; u['vote/suggest/' + round.id] = null; }
+                return db.ref().update(u);
+            }).then(function () {
+                // move the picker to the next prompt, ready for the following round
+                var next = (idx + 1) % savedPrompts.length;
+                $('promptSelect').value = String(next); renderRound();
+            }).catch(function () { alert('Could not start the round. Check the connection.'); })
+              .then(function () { busy = false; });
+        }
+
+
+        // ===== audience answers: group, pick, start the poll =====
+        function normKey(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9 ]+/g, '').replace(/\s+/g, ' ').trim(); }
+        function groupSuggestions() {
+            var g = {};
+            Object.keys(suggestions).forEach(function (pid) {
+                var raw = String(suggestions[pid] || '').replace(/\s+/g, ' ').trim();
+                var k = normKey(raw); if (!k) return;
+                if (!g[k]) g[k] = { key: k, count: 0, forms: {} };
+                g[k].count++; g[k].forms[raw] = (g[k].forms[raw] || 0) + 1;
+            });
+            return Object.keys(g).map(function (k) {
+                var best = Object.keys(g[k].forms).sort(function (a, b) { return g[k].forms[b] - g[k].forms[a]; })[0];
+                return { key: k, count: g[k].count, label: best };
+            }).sort(function (a, b) { return b.count - a.count || a.label.localeCompare(b.label); });
+        }
+        function ensurePick() {
+            if (!pick) pick = { keys: null, labels: {}, custom: [] };
+            return pick;
+        }
+        // the list shown to the host: audience groups plus the host's own answers
+        function chooserRows() {
+            var p = ensurePick(), rows = groupSuggestions();
+            if (p.keys === null && phase() === 'choose') p.keys = rows.slice(0, 4).map(function (r) { return r.key; });   // starts with the top 4
+            p.custom.forEach(function (c) { rows.push({ key: c.key, count: 0, label: c.label, custom: true }); });
+            return rows;
+        }
+        function pickedList() {
+            var p = ensurePick(), rows = chooserRows(), keys = p.keys || [], out = [], seen = {};
+            rows.forEach(function (r) {
+                if (keys.indexOf(r.key) === -1) return;
+                var label = (p.labels[r.key] != null ? p.labels[r.key] : r.label).replace(/\s+/g, ' ').trim();
+                var nk = normKey(label); if (!label || seen[nk]) return;
+                seen[nk] = 1; out.push({ key: r.key, label: label });
+            });
+            return out;
+        }
+        function renderChooser() {
+            var ph = phase();
+            if (ph !== 'collect' && ph !== 'choose') return;
+            var box = $('sugList');
+            var a = document.activeElement;
+            if (a && box.contains(a) && a.tagName === 'INPUT') return;       // do not interrupt typing
+            var p = ensurePick(), rows = chooserRows(), keys = p.keys || [];
+            var n = Object.keys(suggestions).length;
+            $('chooseHead').textContent = ph === 'collect'
+                ? 'Answers coming in: ' + n + ' (' + rows.filter(function (r) { return !r.custom; }).length + ' different)'
+                : 'Pick the poll answers (2 to 6)';
+            var html = rows.length ? '' : '<p class="note">Nothing yet. Answers appear here as players send them.</p>';
+            rows.forEach(function (r) {
+                var label = p.labels[r.key] != null ? p.labels[r.key] : r.label;
+                html += '<div class="sug"><input type="checkbox" data-k="' + esc(r.key) + '" ' + (keys.indexOf(r.key) !== -1 ? 'checked' : '') + '>' +
+                    '<input type="text" data-l="' + esc(r.key) + '" value="' + esc(label) + '" maxlength="40">' +
+                    '<span class="ct">' + (r.custom ? 'mine' : 'x' + r.count) + '</span></div>';
+            });
+            box.innerHTML = html;
+            var c = pickedList().length;
+            $('chooseNote').textContent = c + ' picked. ' + (c > 6 ? 'That is too many: untick some.' : (c < 2 ? 'Pick at least 2.' : 'Edit the words to fix typos. The poll order is shuffled.'));
+        }
+        $('sugList').addEventListener('change', function (e) {
+            var t = e.target; if (t.getAttribute('data-k') === null) return;
+            var p = ensurePick(); if (p.keys === null) p.keys = [];
+            var k = t.getAttribute('data-k'), i = p.keys.indexOf(k);
+            if (t.checked && i === -1) p.keys.push(k); else if (!t.checked && i !== -1) p.keys.splice(i, 1);
+            renderChooser(); renderRound();
+        });
+        $('sugList').addEventListener('input', function (e) {
+            var k = e.target.getAttribute('data-l'); if (k === null) return;
+            ensurePick().labels[k] = e.target.value; renderRound();
+        });
+        $('sugList').addEventListener('focusout', function () { setTimeout(function () { renderChooser(); renderRound(); }, 50); });
+        $('ownAdd').onclick = function () {
+            var t = $('ownText').value.replace(/\s+/g, ' ').trim(); if (!t) return;
+            var p = ensurePick(); if (p.keys === null) p.keys = [];
+            var key = 'own:' + normKey(t);
+            if (!p.custom.some(function (c) { return c.key === key; })) { p.custom.push({ key: key, label: t }); }
+            if (p.keys.indexOf(key) === -1) p.keys.push(key);
+            $('ownText').value = ''; renderChooser(); renderRound();
+        };
+        $('ownText').onkeydown = function (e) { if (e.key === 'Enter') $('ownAdd').onclick(); };
+
+        function stopCollecting() {
+            if (!round || round.phase !== 'collect') return;
+            return db.ref('vote/round/phase').set('choose');
+        }
+        function startPoll() {
+            if (!round || round.phase !== 'choose') return;
+            var list = pickedList();
+            if (list.length < 2 || list.length > 6) return;
+            var opts = list.map(function (x) { return x.label; });
+            for (var i = opts.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var tmp = opts[i]; opts[i] = opts[j]; opts[j] = tmp; }
+            busy = true;
+            var secs = parseInt($('timerSelect').value, 10) || 0, t = now();
+            db.ref().update({
+                'vote/round/options': opts, 'vote/round/phase': 'open',
+                'vote/round/startedAt': t, 'vote/round/closesAt': secs ? t + secs * 1000 : null
+            }).catch(function () { alert('Could not start the poll. Check the connection.'); })
+              .then(function () { busy = false; });
+        }
+
+        function lockVoting() {
+            if (!round || round.phase !== 'open') return Promise.resolve();
+            return db.ref('vote/round/phase').set('locked');
+        }
+        // Timed round: when the timer ends, lock voting and show the results by itself.
+        // A short pause lets votes that were sent right at the buzzer arrive.
+        var autoBusy = false;
+        setInterval(function () {
+            if (autoBusy || busy) return;
+            if (!(round && round.phase === 'open' && round.closesAt && now() >= round.closesAt + 700)) return;
+            autoBusy = true;
+            lockVoting().then(function () { return reveal(); }).catch(function () {}).then(function () { autoBusy = false; });
+        }, 400);
+
+        function reveal() {
+            busy = true;
+            var rid = round && round.id;
+            return db.ref('vote/round').once('value').then(function (rs) {
+                var r = rs.val();
+                if (!r || r.phase !== 'locked' || r.id !== rid) return;
+                var options = asArray(r.options);
+                return Promise.all([
+                    db.ref('vote/votes/' + r.id).once('value'),
+                    db.ref('players/list').once('value'),
+                    db.ref('vote/scores').once('value'),
+                    db.ref('players/session').once('value'),
+                    db.ref('vote/suggest/' + r.id).once('value')
+                ]).then(function (res) {
+                    var votes = res[0].val() || {}, plist = res[1].val() || {}, sc = res[2].val() || {}, sid = res[3].val() || null, sugg = res[4].val() || null;
+                    var counts = options.map(function () { return 0; });
+                    var valid = {};
+                    Object.keys(votes).forEach(function (pid) {
+                        var i = votes[pid];
+                        if (!plist[pid] || typeof i !== 'number' || i < 0 || i >= options.length || Math.floor(i) !== i) return;
+                        counts[i]++; valid[pid] = i;
+                    });
+                    var awards = computeAwards(counts);
+                    var total = counts.reduce(function (a, b) { return a + b; }, 0);
+                    var u = {};
+                    Object.keys(valid).forEach(function (pid) {
+                        var pts = awards[valid[pid]];
+                        if (pts > 0) u['vote/scores/' + pid] = (sc[pid] || 0) + pts;
+                    });
+                    u['vote/round/result'] = { counts: counts, awards: awards, total: total };
+                    u['vote/round/phase'] = 'revealed';
+                    u['vote/view'] = 'round';
+                    var hist = { prompt: r.prompt, options: options, counts: counts, total: total, at: firebase.database.ServerValue.TIMESTAMP, session: sid };
+                    if (sugg) {
+                        var sg = {};
+                        Object.keys(sugg).forEach(function (pid) { var k = normKey(sugg[pid]); if (!k) return; if (!sg[k]) sg[k] = { text: String(sugg[pid]).replace(/\s+/g, ' ').trim(), count: 0 }; sg[k].count++; });
+                        hist.suggested = Object.keys(sg).map(function (k) { return sg[k]; });
+                    }
+                    u['vote/history/' + r.id] = hist;
+                    return db.ref().update(u);
+                });
+            }).catch(function () { alert('Could not reveal. Check the connection and try again.'); })
+              .then(function () { busy = false; });
+        }
+
+        // ===== what the big screen shows =====
+        function renderView() {
+            document.querySelectorAll('#viewSeg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-v') === view); });
+        }
+        document.querySelectorAll('#viewSeg button').forEach(function (b) {
+            b.onclick = function () { db.ref('vote/view').set(b.getAttribute('data-v')); };
+        });
+
+        var bgSel = $('bgSelect');
+        (window.BACKGROUNDS || [{ id: 'black', label: 'Plain Black' }]).forEach(function (b) {
+            var o = document.createElement('option'); o.value = b.id; o.textContent = b.label; bgSel.appendChild(o);
+        });
+        bgSel.onchange = function () { db.ref('mobrule/background').set(bgSel.value); };
+        db.ref('mobrule/background').on('value', function (s) { if (s.val()) bgSel.value = s.val(); else if (window.DEFAULT_BACKGROUND) bgSel.value = window.DEFAULT_BACKGROUND; });
+
+        // ===== prompts editor =====
+        function renderPromptSelect() {
+            var sel = $('promptSelect'), keep = sel.value;
+            sel.innerHTML = '';
+            savedPrompts.forEach(function (p, i) {
+                var o = document.createElement('option'); o.value = String(i);
+                o.textContent = (i + 1) + '. ' + (p.prompt.length > 52 ? p.prompt.slice(0, 49) + '...' : p.prompt) + (p.open ? ' (audience)' : '');
+                sel.appendChild(o);
+            });
+            if (keep && sel.querySelector('option[value="' + keep + '"]')) sel.value = keep;
+            renderRound();
+        }
+
+        function markDirty() { dirty = true; $('saveBar').hidden = false; }
+
+        function renderPrompts() {
+            var box = $('promptList');
+            var openIdx = [];
+            box.querySelectorAll('details[open]').forEach(function (d) { openIdx.push(d.getAttribute('data-i')); });
+            box.innerHTML = '';
+            prompts.forEach(function (p, i) {
+                var d = document.createElement('details');
+                d.setAttribute('data-i', i);
+                if (openIdx.indexOf(String(i)) !== -1) d.open = true;
+                var html = '<summary>' + (i + 1) + '. ' + (esc(p.prompt) || '(new prompt)') + '</summary><div class="in">' +
+                    '<label>Prompt</label><input type="text" data-f="prompt" value="' + esc(p.prompt) + '">' +
+                    '<label class="check"><input type="checkbox" data-f="open" ' + (p.open ? 'checked' : '') + '> Audience suggests the answers</label>';
+                if (p.open) html += '<p class="note">When you run this one, players type their own answers first. You pick 4 to 6 of them for the poll.</p>';
+                else html += '<label>Answers (2 to 6)</label>';
+                (p.open ? [] : p.options).forEach(function (o, j) {
+                    html += '<div class="optrow"><input type="text" data-f="opt" data-j="' + j + '" value="' + esc(o) + '" placeholder="Answer ' + (j + 1) + '">' +
+                        '<button class="btn ghost small" data-act="rmopt" data-j="' + j + '" ' + (p.options.length <= 2 ? 'disabled' : '') + '>&times;</button></div>';
+                });
+                html += '<div class="row" style="margin-top:10px">' +
+                    (p.open ? '' : '<button class="btn small" data-act="addopt" ' + (p.options.length >= 6 ? 'disabled' : '') + '>+ Add answer</button>') +
+                    '<button class="btn small ghost" data-act="up" ' + (i === 0 ? 'disabled' : '') + '>Move up</button>' +
+                    '<button class="btn small ghost" data-act="down" ' + (i === prompts.length - 1 ? 'disabled' : '') + '>Move down</button>' +
+                    '<button class="btn small warn" data-act="del">Delete</button></div></div>';
+                d.innerHTML = html;
+                d.addEventListener('input', function (e) {
+                    var t = e.target, f = t.getAttribute('data-f');
+                    if (f === 'prompt') { p.prompt = t.value; d.querySelector('summary').textContent = (i + 1) + '. ' + (t.value || '(new prompt)'); }
+                    else if (f === 'opt') p.options[parseInt(t.getAttribute('data-j'), 10)] = t.value;
+                    else if (f === 'open') { p.open = t.checked; if (!p.open && p.options.length < 2) p.options = ['', '', '', '']; markDirty(); renderPrompts(); return; }
+                    markDirty();
+                });
+                d.addEventListener('click', function (e) {
+                    var b = e.target.closest('button[data-act]'); if (!b) return;
+                    var a = b.getAttribute('data-act');
+                    if (a === 'addopt' && p.options.length < 6) p.options.push('');
+                    else if (a === 'rmopt' && p.options.length > 2) p.options.splice(parseInt(b.getAttribute('data-j'), 10), 1);
+                    else if (a === 'up' && i > 0) { prompts.splice(i - 1, 0, prompts.splice(i, 1)[0]); }
+                    else if (a === 'down' && i < prompts.length - 1) { prompts.splice(i + 1, 0, prompts.splice(i, 1)[0]); }
+                    else if (a === 'del') { if (!confirm('Delete this prompt?')) return; prompts.splice(i, 1); }
+                    else return;
+                    markDirty(); renderPrompts();
+                });
+                box.appendChild(d);
+            });
+        }
+
+        $('addPrompt').onclick = function () {
+            prompts.push({ prompt: '', options: ['', '', '', ''] });
+            markDirty(); renderPrompts();
+            var ds = $('promptList').querySelectorAll('details'); if (ds.length) ds[ds.length - 1].open = true;
+        };
+        $('starterBtn').onclick = function () {
+            var have = {};
+            prompts.forEach(function (p) { have[normKey(p.prompt)] = 1; });
+            var add = STARTER.filter(function (s) { return !have[normKey(s.prompt)]; });
+            if (!add.length) { alert('All the starter prompts are already in your list.'); return; }
+            prompts = prompts.concat(JSON.parse(JSON.stringify(add))); markDirty(); renderPrompts();
+        };
+        $('savePrompts').onclick = function () {
+            var clean = [], problems = [];
+            prompts.forEach(function (p, i) {
+                var text = (p.prompt || '').trim();
+                var opts = p.options.map(function (o) { return (o || '').trim(); }).filter(Boolean);
+                if (!text && !opts.length) return;           // skip a completely empty one
+                if (p.open) {
+                    if (!text) { problems.push('Prompt ' + (i + 1) + ' has no question text.'); return; }
+                    clean.push({ prompt: text, open: true }); return;
+                }
+                if (!text) { problems.push('Prompt ' + (i + 1) + ' has no question text.'); return; }
+                if (opts.length < 2) { problems.push('Prompt ' + (i + 1) + ' ("' + text.slice(0, 30) + '") needs at least 2 answers.'); return; }
+                clean.push({ prompt: text, options: opts.slice(0, 6) });
+            });
+            if (problems.length) { $('promptErr').innerHTML = '<div class="err">' + problems.map(esc).join('<br>') + '</div>'; return; }
+            $('promptErr').innerHTML = '';
+            var p = clean.length ? db.ref('vote/prompts').set(clean) : db.ref('vote/prompts').remove();
+            p.then(function () {
+                dirty = false; $('saveBar').hidden = true;
+                prompts = JSON.parse(JSON.stringify(clean)); renderPrompts();
+                $('promptErr').innerHTML = '<div class="ok">Saved.</div>';
+                setTimeout(function () { $('promptErr').innerHTML = ''; }, 2500);
+            }).catch(function () { $('promptErr').innerHTML = '<div class="err">Could not save. Check the connection.</div>'; });
+        };
+        window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+        // ===== players =====
+        function renderPlayers() {
+            var ids = Object.keys(players);
+            $('stPlayers').textContent = ids.length;
+            $('playersSummary').textContent = 'Players (' + ids.length + ')';
+            ids.sort(function (a, b) {
+                var d = (scores[b] || 0) - (scores[a] || 0);
+                return d || String(players[a].name).localeCompare(String(players[b].name));
+            });
+            var html = ids.length ? '' : '<p class="note">Nobody has joined yet.</p>';
+            ids.forEach(function (pid) {
+                html += '<div class="prow"><span class="nm">' + esc(players[pid].name) + '</span><span class="pt">' + (scores[pid] || 0) +
+                    '</span><button class="btn ghost small" data-kick="' + esc(pid) + '">Remove</button></div>';
+            });
+            $('playersList').innerHTML = html;
+        }
+        $('playersList').onclick = function (e) {
+            var b = e.target.closest('button[data-kick]'); if (!b) return;
+            var pid = b.getAttribute('data-kick');
+            if (!confirm('Remove ' + ((players[pid] || {}).name || 'this player') + ' from the game?')) return;
+            FFPlayers.kick(pid);
+            db.ref('vote/scores/' + pid).remove();
+        };
+        $('resetPoints').onclick = function () {
+            if (confirm('Set every player back to 0 points? Players stay in the game.')) db.ref('vote/scores').remove();
+        };
+        $('newEvent').onclick = function () {
+            if (!confirm('Start a NEW EVENT?\n\nEveryone is kicked off and all points are cleared. Every phone goes back to the join screen. Saved results are kept.')) return;
+            FFPlayers.newSession({ 'vote/scores': null, 'vote/votes': null, 'vote/round': null, 'vote/view': 'join' });
+        };
+
+        // ===== saved results =====
+        function csvCell(v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+        $('dlBtn').onclick = function () {
+            db.ref('vote/history').once('value').then(function (s) {
+                var h = s.val() || {};
+                var ids = Object.keys(h).sort(function (a, b) { return (h[a].at || 0) - (h[b].at || 0); });
+                if (!ids.length) { alert('No saved rounds yet.'); return; }
+                var rows = [['round_time', 'prompt', 'answer', 'votes', 'percent', 'total_votes']];
+                ids.forEach(function (id) {
+                    var r = h[id], opts = asArray(r.options), counts = asArray(r.counts);
+                    var when = r.at ? new Date(r.at).toISOString() : '';
+                    opts.forEach(function (o, i) {
+                        var c = counts[i] || 0;
+                        rows.push([when, r.prompt, o, c, r.total ? (100 * c / r.total).toFixed(1) : '0.0', r.total || 0]);
+                    });
+                });
+                var csv = rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n');
+                var a = document.createElement('a');
+                a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+                a.download = 'mob-rule-results-' + new Date().toISOString().slice(0, 10) + '.csv';
+                document.body.appendChild(a); a.click(); a.remove();
+            });
+        };
+        $('dlSug').onclick = function () {
+            db.ref('vote/history').once('value').then(function (s) {
+                var h = s.val() || {};
+                var ids = Object.keys(h).sort(function (a, b) { return (h[a].at || 0) - (h[b].at || 0); });
+                var rows = [['round_time', 'prompt', 'answer', 'times_suggested', 'used_in_poll']];
+                ids.forEach(function (id) {
+                    var r = h[id], used = {}; asArray(r.options).forEach(function (o) { used[normKey(o)] = 1; });
+                    var when = r.at ? new Date(r.at).toISOString() : '';
+                    asArray(r.suggested).sort(function (a, b) { return b.count - a.count; }).forEach(function (x) {
+                        rows.push([when, r.prompt, x.text, x.count, used[normKey(x.text)] ? 'yes' : 'no']);
+                    });
+                });
+                if (rows.length < 2) { alert('No audience answers saved yet.'); return; }
+                var csv = rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n');
+                var a = document.createElement('a');
+                a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+                a.download = 'mob-rule-audience-answers-' + new Date().toISOString().slice(0, 10) + '.csv';
+                document.body.appendChild(a); a.click(); a.remove();
+            });
+        };
+        $('clrHist').onclick = function () {
+            if (confirm('Delete ALL saved results? Download them first if you want to keep them.')) db.ref('vote/history').remove();
+        };
+
+        renderRound(); renderView(); renderPlayers();
+    </script>
+</body>
+</html>
