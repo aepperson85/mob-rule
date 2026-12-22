@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <meta name="theme-color" content="#0a1628">
+    <title>Mob Rule - Play</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body { min-height: 100%; background: #0a1628; color: #fff; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh;
+        }
+        header[hidden] { display: none !important; }
+        header {
+            display: flex; justify-content: space-between; align-items: center; gap: 12px;
+            padding: 12px 16px; background: #0f2140; border-bottom: 1px solid #22385f;
+        }
+        header .who { font-weight: 700; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        header .pts { font-weight: 800; font-size: 17px; color: #ffd166; white-space: nowrap; }
+        main { flex: 1; display: flex; flex-direction: column; padding: 20px 16px 28px; gap: 16px; max-width: 560px; width: 100%; margin: 0 auto; }
+        h1 { font-size: 34px; line-height: 1.05; letter-spacing: 0.02em; text-align: center; margin-top: 12px; }
+        .sub { text-align: center; color: #b8c7e0; font-size: 17px; line-height: 1.4; }
+        .big { font-size: 24px; font-weight: 800; text-align: center; line-height: 1.25; }
+        .center { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+        input[type=text] {
+            width: 100%; font-size: 22px; padding: 16px; border-radius: 14px; border: 2px solid #35507e;
+            background: #fff; color: #0a1628; text-align: center; font-weight: 700;
+        }
+        input[type=text]:focus { outline: none; border-color: #ffd166; }
+        button.main {
+            width: 100%; font-size: 22px; font-weight: 800; padding: 18px; border: 0; border-radius: 14px;
+            background: #ffd166; color: #1b1300; cursor: pointer; touch-action: manipulation;
+        }
+        button.main:disabled { opacity: 0.5; }
+        .msg { text-align: center; font-size: 16px; line-height: 1.35; padding: 10px 12px; border-radius: 10px; }
+        .msg.err { background: #4a1620; color: #ffc9d0; }
+        .msg.info { background: #16335c; color: #cfe0ff; }
+        .prompt { font-size: 26px; font-weight: 800; line-height: 1.2; text-align: center; padding: 6px 4px 4px; }
+        .opts { display: flex; flex-direction: column; gap: 12px; }
+        .opt {
+            display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+            font-size: 21px; font-weight: 700; line-height: 1.2; color: #fff;
+            padding: 16px; min-height: 68px; border-radius: 16px; border: 3px solid transparent;
+            background: var(--c); cursor: pointer; touch-action: manipulation;
+        }
+        .opt .letter {
+            flex: 0 0 38px; height: 38px; border-radius: 50%; background: rgba(0,0,0,0.28);
+            display: flex; align-items: center; justify-content: center; font-weight: 800;
+        }
+        .opt .txt { flex: 1; }
+        .opt .tick { font-size: 26px; opacity: 0; }
+        .opt.sel { border-color: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,0.35); }
+        .opt.sel .tick { opacity: 1; }
+        .opt.dim { opacity: 0.45; }
+        .opt.static { cursor: default; }
+        .timer { height: 10px; border-radius: 6px; background: #1c3258; overflow: hidden; }
+        .timer > div { height: 100%; background: #ffd166; width: 100%; transition: width 0.25s linear; }
+        .secs { text-align: center; color: #ffd166; font-weight: 800; font-size: 20px; min-height: 26px; }
+        .result { text-align: center; }
+        .result .gain { font-size: 64px; font-weight: 900; color: #ffd166; line-height: 1; }
+        .result .gain.zero { color: #8da2c7; }
+        .pill { display: inline-block; background: #16335c; border-radius: 999px; padding: 6px 14px; font-size: 16px; color: #cfe0ff; }
+        .foot { text-align: center; color: #7f95bb; font-size: 14px; margin-top: auto; padding-top: 12px; }
+    </style>
+</head>
+<body>
+    <header id="top" hidden>
+        <span class="who" id="who"></span>
+        <span class="pts" id="pts"></span>
+    </header>
+    <main id="screen"></main>
+
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+    <script src="players.js"></script>
+    <script>
+        var GAME_TITLE = 'MOB RULE';
+        var COLORS = ['#c0392b', '#2471a3', '#1e8449', '#8e44ad', '#ca6f1e', '#148f77'];
+        var LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+        var db = FFPlayers.db;
+        var me = null;            // { pid, sid, name } once joined
+        var notice = null;        // { kind: 'err'|'info', text } shown on the join screen
+        var prefillName = '';
+        var round = null;
+        var myVote = null;
+        var myPoints = 0;
+        var serverOffset = 0;
+        var voteRef = null, voteCb = null, voteRoundId = null;
+        var ready = false;
+
+        db.ref('.info/serverTimeOffset').on('value', function (s) { serverOffset = s.val() || 0; });
+
+        function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+        function now() { return Date.now() + serverOffset; }
+
+        // ----- start up: are we still part of this event? -----
+        FFPlayers.resume().then(function (r) {
+            if (r.status === 'in') { me = r.me; startPlaying(); }
+            else if (r.status === 'new-event') { notice = { kind: 'info', text: 'A new event has started. Pick a nickname to join.' }; }
+            else if (r.status === 'removed') { prefillName = r.name || ''; notice = { kind: 'info', text: 'You were removed from the game. You can join again.' }; }
+            ready = true;
+            render();
+        });
+
+        var roundRef = null, roundCb = null, scoreRef = null, scoreCb = null;
+        function detachGame() {
+            if (roundRef) roundRef.off('value', roundCb);
+            if (scoreRef) scoreRef.off('value', scoreCb);
+            roundRef = scoreRef = null;
+        }
+        function startPlaying() {
+            FFPlayers.watchMe(function (why, name) {
+                me = null; round = null; myVote = null; myPoints = 0; detachVote(); detachGame();
+                prefillName = name || '';
+                notice = why === 'new-event'
+                    ? { kind: 'info', text: 'A new event has started. Pick a nickname to join.' }
+                    : { kind: 'info', text: 'You were removed from the game. You can join again.' };
+                render();
+            });
+            detachGame();
+            roundRef = db.ref('vote/round');
+            roundCb = roundRef.on('value', function (s) {
+                round = s.val();
+                bindVote();
+                render();
+            });
+            scoreRef = db.ref('vote/scores/' + me.pid);
+            scoreCb = scoreRef.on('value', function (s) { myPoints = s.val() || 0; updateHeader(); });
+        }
+
+        function bindVote() {
+            var rid = round && round.id;
+            if (rid === voteRoundId) return;
+            detachVote();
+            voteRoundId = rid || null;
+            myVote = null;
+            if (!rid || !me) return;
+            voteRef = db.ref('vote/votes/' + rid + '/' + me.pid);
+            voteCb = voteRef.on('value', function (s) { myVote = (s.val() === null || s.val() === undefined) ? null : s.val(); render(); });
+        }
+        function detachVote() { if (voteRef) voteRef.off('value', voteCb); voteRef = null; voteCb = null; voteRoundId = null; }
+
+        function updateHeader() {
+            var top = document.getElementById('top');
+            if (!me) { top.hidden = true; return; }
+            top.hidden = false;
+            document.getElementById('who').textContent = me.name;
+            document.getElementById('pts').textContent = myPoints + (myPoints === 1 ? ' pt' : ' pts');
+        }
+
+        // ----- actions -----
+        function doJoin() {
+            var input = document.getElementById('nick');
+            var btn = document.getElementById('joinBtn');
+            btn.disabled = true;
+            FFPlayers.join(input.value).then(function (r) {
+                if (!r.ok) { notice = { kind: 'err', text: r.error }; prefillName = input.value; btn.disabled = false; render(); return; }
+                me = r.me; notice = null; startPlaying(); render();
+            }).catch(function () {
+                notice = { kind: 'err', text: 'Could not connect. Check your signal and try again.' };
+                prefillName = input.value; render();
+            });
+        }
+
+        function vote(i) {
+            if (!round || round.phase !== 'open' || !me) return;
+            myVote = i; render();
+            db.ref('vote/votes/' + round.id + '/' + me.pid).set(i);
+        }
+
+        // ----- screens -----
+        function render() {
+            updateHeader();
+            var el = document.getElementById('screen');
+            if (!ready) { el.innerHTML = ''; return; }
+
+            if (!me) {
+                el.innerHTML =
+                    '<div class="center">' +
+                    '<h1>' + esc(GAME_TITLE) + '</h1>' +
+                    '<p class="sub">The most popular answer wins. Pick a nickname to join.</p>' +
+                    (notice ? '<div class="msg ' + notice.kind + '">' + esc(notice.text) + '</div>' : '') +
+                    '<input type="text" id="nick" maxlength="16" placeholder="Your nickname" autocomplete="off" autocapitalize="words" value="' + esc(prefillName) + '">' +
+                    '<button class="main" id="joinBtn">Join</button>' +
+                    '</div>';
+                var input = document.getElementById('nick');
+                document.getElementById('joinBtn').onclick = doJoin;
+                input.onkeydown = function (e) { if (e.key === 'Enter') doJoin(); };
+                return;
+            }
+
+            if (!round || !round.prompt || round.phase === 'idle') {
+                el.innerHTML = '<div class="center"><div class="big">You\'re in!</div><p class="sub">Watch the big screen. The next round starts soon.</p></div>';
+                return;
+            }
+
+            var opts = round.options || [];
+            if (!Array.isArray(opts)) opts = Object.keys(opts).map(function (k) { return opts[k]; });
+            var html = '<div class="prompt">' + esc(round.prompt) + '</div>';
+
+            if (round.phase === 'open') {
+                html += '<div class="timer" id="timerBar" ' + (round.closesAt ? '' : 'hidden') + '><div id="timerFill"></div></div>';
+                html += '<div class="secs" id="secs"></div>';
+                html += '<div class="opts">';
+                opts.forEach(function (o, i) {
+                    html += '<button class="opt' + (myVote === i ? ' sel' : '') + '" style="--c:' + COLORS[i % COLORS.length] + '" data-i="' + i + '">' +
+                        '<span class="letter">' + LETTERS[i] + '</span><span class="txt">' + esc(o) + '</span><span class="tick">&#10003;</span></button>';
+                });
+                html += '</div>';
+                html += '<p class="sub">' + (myVote === null ? 'Pick the answer you think most people will pick.' : 'Locked in. You can change it until voting closes.') + '</p>';
+            } else if (round.phase === 'locked') {
+                html += '<div class="opts">';
+                opts.forEach(function (o, i) {
+                    html += '<div class="opt static' + (myVote === i ? ' sel' : ' dim') + '" style="--c:' + COLORS[i % COLORS.length] + '">' +
+                        '<span class="letter">' + LETTERS[i] + '</span><span class="txt">' + esc(o) + '</span><span class="tick">&#10003;</span></div>';
+                });
+                html += '</div>';
+                html += '<p class="sub">' + (myVote === null ? 'Voting is closed. You did not vote this round.' : 'Votes are in. Watch the screen for the reveal!') + '</p>';
+            } else {
+                var res = round.result || {};
+                var counts = res.counts || [], awards = res.awards || [], total = res.total || 0;
+                var gained = (myVote !== null && awards[myVote]) ? awards[myVote] : 0;
+                var top = 0; counts.forEach(function (c, i) { if (c > counts[top]) top = i; });
+                html += '<div class="result">' +
+                    '<div class="gain' + (gained ? '' : ' zero') + '">' + (gained ? '+' + gained : '+0') + '</div>' +
+                    '<p class="sub" style="margin-top:8px">' +
+                    (myVote === null ? 'You did not vote this round.' : (gained ? 'Nice, you matched the crowd!' : 'Not this time.')) + '</p>' +
+                    '</div>';
+                html += '<div class="opts">';
+                var order = opts.map(function (o, i) { return i; }).sort(function (a, b) { return (counts[b] || 0) - (counts[a] || 0); });
+                order.forEach(function (i) {
+                    var pct = total ? Math.round(100 * (counts[i] || 0) / total) : 0;
+                    html += '<div class="opt static' + (myVote === i ? ' sel' : ' dim') + '" style="--c:' + COLORS[i % COLORS.length] + '">' +
+                        '<span class="letter">' + LETTERS[i] + '</span><span class="txt">' + esc(opts[i]) + '</span>' +
+                        '<span class="pill">' + pct + '%' + (awards[i] ? ' &middot; +' + awards[i] : '') + '</span></div>';
+                });
+                html += '</div>';
+            }
+            html += '<div class="foot">' + esc(GAME_TITLE) + '</div>';
+            el.innerHTML = html;
+            el.querySelectorAll('button.opt').forEach(function (b) { b.onclick = function () { vote(parseInt(b.getAttribute('data-i'), 10)); }; });
+            tick();
+        }
+
+        function tick() {
+            if (!round || round.phase !== 'open' || !round.closesAt) return;
+            var fill = document.getElementById('timerFill'), secs = document.getElementById('secs');
+            if (!fill || !secs) return;
+            var total = Math.max(1, round.closesAt - (round.startedAt || round.closesAt - 20000));
+            var left = Math.max(0, round.closesAt - now());
+            fill.style.width = Math.min(100, 100 * left / total) + '%';
+            secs.textContent = left > 0 ? Math.ceil(left / 1000) + ' sec' : 'Time is up';
+        }
+        setInterval(tick, 250);
+    </script>
+</body>
+</html>
